@@ -1,0 +1,46 @@
+# Only the demo primary is defined here. The restore instance is created by
+# the controller (lab/docker_ops.py) on demand, with its own data volume.
+name: recoverylab
+
+services:
+  primary:
+    build: ./docker
+    image: recoverylab-pg:16
+    container_name: lab-primary
+    labels:
+      recoverylab.role: primary
+    environment:
+      POSTGRES_DB: orders_demo
+      POSTGRES_USER: postgres
+      # Fictional lab only. The port is bound to 127.0.0.1.
+      POSTGRES_PASSWORD: lab-only-password
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=demo archive-push %p
+      - -c
+      - archive_timeout=60
+      - -c
+      - max_wal_senders=3
+      - -c
+      - shared_buffers=64MB
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - primary-data:/var/lib/postgresql/data
+      - pgbackrest-repo:/var/lib/pgbackrest
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orders_demo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  primary-data:
+    name: recoverylab-primary-data
+  pgbackrest-repo:
+    name: recoverylab-pgbackrest-repo

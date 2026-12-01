@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -q
+
+  recovery-drill:
+    # Real PostgreSQL + pgBackRest: scenario, PITR restore, verification, WAL-gap failure.
+    runs-on: ubuntu-latest
+    needs: unit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: docker compose up -d --build --wait
+      - run: pytest -m docker -v -s
+      - name: Upload drill reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drill-reports
+          path: data/
+      - name: Container logs on failure
+        if: failure()
+        run: |
+          docker logs lab-primary || true
+          docker logs lab-restore || true

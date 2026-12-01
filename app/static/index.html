@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database Recovery Lab</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="wrap head">
+    <div>
+      <h1>Database Recovery Lab</h1>
+      <p class="sub">PostgreSQL point-in-time recovery drills on a fictional database</p>
+    </div>
+    <nav>
+      <a href="#overview">Overview</a><a href="#timeline">Timeline</a><a href="#precheck">Pre-check</a>
+      <a href="#status">Status</a><a href="#report">Report</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="banner" class="banner" hidden></div>
+
+  <section id="overview" class="card">
+    <h2><span class="tag">A</span> Recovery overview</h2>
+    <dl class="facts" id="facts"></dl>
+    <div class="actions">
+      <button id="btn-scenario" class="secondary">Create incident scenario</button>
+      <a class="button secondary" href="#timeline">View timeline</a>
+      <a class="button" href="#precheck">Start recovery drill</a>
+    </div>
+    <p class="hint">Creating the scenario resets the fictional <code>orders</code> table, takes a full pgBackRest
+      backup, then replays the incident: +5, +10, an accidental delete of 40, and +3. Times come from the database clock.</p>
+  </section>
+
+  <section id="timeline" class="card">
+    <h2><span class="tag">B</span> Timeline</h2>
+    <div id="tl-empty" class="muted">No scenario recorded yet.</div>
+    <div id="tl" hidden>
+      <svg id="tl-svg" viewBox="0 0 1000 230" role="img" aria-label="Incident timeline"></svg>
+      <div class="scroll"><table class="events" id="tl-table"></table></div>
+      <div class="target-row">
+        <label for="target">Recovery target (UTC, ISO-8601)</label>
+        <div class="inline">
+          <input id="target" spellcheck="false" placeholder="2026-11-25T10:04:59.500Z">
+          <button id="btn-suggest" class="secondary">Just before the deletion</button>
+        </div>
+        <p class="hint">Click the timeline to pick a time. The shaded band is what this backup and WAL archive can reach.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="precheck" class="card">
+    <h2><span class="tag">C</span> Recovery pre-check</h2>
+    <div class="inline">
+      <label for="dest">Destination</label>
+      <select id="dest"><option value="lab-restore">lab-restore (designated test instance)</option>
+        <option value="lab-primary">lab-primary (original, refused)</option></select>
+      <button id="btn-precheck">Run pre-check</button>
+    </div>
+    <ul class="checks" id="pc-list"></ul>
+    <label class="force" id="force-wrap" hidden><input type="checkbox" id="force">
+      Attempt the restore anyway to see how the real recovery fails</label>
+    <div class="actions"><button id="btn-drill" disabled>Start recovery drill</button></div>
+  </section>
+
+  <section id="status" class="card">
+    <h2><span class="tag">D</span> Recovery status</h2>
+    <p class="muted" id="job-title">No job running.</p>
+    <ul class="steps" id="steps"></ul>
+    <details id="log-wrap"><summary>Command log (actual commands and output)</summary><pre id="log"></pre></details>
+  </section>
+
+  <section id="report" class="card">
+    <h2><span class="tag">E</span> Verification report</h2>
+    <div id="report-body" class="muted">Run a drill to see its report.</div>
+    <h3>Previous drills</h3>
+    <div class="scroll"><table class="history" id="history"></table></div>
+  </section>
+
+  <section id="faults" class="card">
+    <h2>Controlled failures</h2>
+    <p class="hint">These act only on the lab's pgBackRest repository. A hidden segment is moved to a quarantine folder,
+      not deleted, and can be put back.</p>
+    <div class="actions">
+      <button class="secondary" id="btn-hide">Hide a required WAL segment</button>
+      <button class="secondary" id="btn-unhide">Put hidden segments back</button>
+    </div>
+    <p id="fault-msg" class="muted"></p>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
