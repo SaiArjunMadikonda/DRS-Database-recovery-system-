@@ -3,94 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Database Recovery Lab</title>
+<title>Recovery Time Machine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header>
-  <div class="wrap head">
-    <div>
-      <h1>Database Recovery Lab</h1>
-      <p class="sub">PostgreSQL point-in-time recovery drills on a fictional database</p>
-    </div>
-    <nav>
-      <a href="#overview">Overview</a><a href="#timeline">Timeline</a><a href="#precheck">Pre-check</a>
-      <a href="#status">Status</a><a href="#report">Report</a>
-    </nav>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#overview" aria-label="Recovery Time Machine">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2.4"/>
+        <path d="M16 9v7l4.5 3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M3 8.5 4.2 14l5.2-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span><strong>Recovery Time Machine</strong><small>PostgreSQL point-in-time recovery lab</small></span>
+    </a>
+    <div class="pills" id="pills"></div>
   </div>
+  <nav class="rail wrap" id="rail" aria-label="Drill steps">
+    <a href="#overview" data-step="overview"><b>A</b><span>Overview</span></a>
+    <a href="#timeline" data-step="timeline"><b>B</b><span>Timeline</span></a>
+    <a href="#precheck" data-step="precheck"><b>C</b><span>Pre-check</span></a>
+    <a href="#status" data-step="status"><b>D</b><span>Recover</span></a>
+    <a href="#report" data-step="report"><b>E</b><span>Report</span></a>
+  </nav>
 </header>
 
 <main class="wrap">
   <div id="banner" class="banner" hidden></div>
 
-  <section id="overview" class="card">
-    <h2><span class="tag">A</span> Recovery overview</h2>
-    <dl class="facts" id="facts"></dl>
-    <div class="actions">
-      <button id="btn-scenario" class="secondary">Create incident scenario</button>
-      <a class="button secondary" href="#timeline">View timeline</a>
-      <a class="button" href="#precheck">Start recovery drill</a>
-    </div>
-    <p class="hint">Creating the scenario resets the fictional <code>orders</code> table, takes a full pgBackRest
-      backup, then replays the incident: +5, +10, an accidental delete of 40, and +3. Times come from the database clock.</p>
-  </section>
-
-  <section id="timeline" class="card">
-    <h2><span class="tag">B</span> Timeline</h2>
-    <div id="tl-empty" class="muted">No scenario recorded yet.</div>
-    <div id="tl" hidden>
-      <svg id="tl-svg" viewBox="0 0 1000 230" role="img" aria-label="Incident timeline"></svg>
-      <div class="scroll"><table class="events" id="tl-table"></table></div>
-      <div class="target-row">
-        <label for="target">Recovery target (UTC, ISO-8601)</label>
-        <div class="inline">
-          <input id="target" spellcheck="false" placeholder="2026-11-25T10:04:59.500Z">
-          <button id="btn-suggest" class="secondary">Just before the deletion</button>
-        </div>
-        <p class="hint">Click the timeline to pick a time. The shaded band is what this backup and WAL archive can reach.</p>
+  <section id="overview" class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Recovery overview</p>
+      <h1>Rewind <span class="grad">orders_demo</span> to the moment before the mistake.</h1>
+      <p class="lede">A fictional orders database loses 40 records to a bad cleanup. Restore a copy from the base backup
+        and archived WAL into an isolated instance, then prove the copy is correct.</p>
+      <div class="actions">
+        <a class="btn primary" href="#timeline">Start recovery drill <span aria-hidden="true">→</span></a>
+        <button id="btn-scenario" class="btn ghost">Create incident scenario</button>
       </div>
     </div>
+    <div class="stats" id="facts"></div>
   </section>
 
-  <section id="precheck" class="card">
-    <h2><span class="tag">C</span> Recovery pre-check</h2>
-    <div class="inline">
-      <label for="dest">Destination</label>
-      <select id="dest"><option value="lab-restore">lab-restore (designated test instance)</option>
-        <option value="lab-primary">lab-primary (original, refused)</option></select>
-      <button id="btn-precheck">Run pre-check</button>
+  <section id="timeline" class="panel">
+    <div class="panel-head">
+      <div><p class="eyebrow">Step B</p><h2>Timeline</h2></div>
+      <div class="legend">
+        <span><i style="--c:var(--backup)"></i>Backup</span><span><i style="--c:var(--ok)"></i>Insert</span>
+        <span><i style="--c:var(--bad)"></i>Deletion</span><span><i style="--c:var(--band-edge)"></i>Recoverable</span>
+      </div>
     </div>
-    <ul class="checks" id="pc-list"></ul>
-    <label class="force" id="force-wrap" hidden><input type="checkbox" id="force">
-      Attempt the restore anyway to see how the real recovery fails</label>
-    <div class="actions"><button id="btn-drill" disabled>Start recovery drill</button></div>
-  </section>
-
-  <section id="status" class="card">
-    <h2><span class="tag">D</span> Recovery status</h2>
-    <p class="muted" id="job-title">No job running.</p>
-    <ul class="steps" id="steps"></ul>
-    <details id="log-wrap"><summary>Command log (actual commands and output)</summary><pre id="log"></pre></details>
-  </section>
-
-  <section id="report" class="card">
-    <h2><span class="tag">E</span> Verification report</h2>
-    <div id="report-body" class="muted">Run a drill to see its report.</div>
-    <h3>Previous drills</h3>
-    <div class="scroll"><table class="history" id="history"></table></div>
-  </section>
-
-  <section id="faults" class="card">
-    <h2>Controlled failures</h2>
-    <p class="hint">These act only on the lab's pgBackRest repository. A hidden segment is moved to a quarantine folder,
-      not deleted, and can be put back.</p>
-    <div class="actions">
-      <button class="secondary" id="btn-hide">Hide a required WAL segment</button>
-      <button class="secondary" id="btn-unhide">Put hidden segments back</button>
+    <div id="tl-empty" class="empty">No scenario recorded yet. Use <b>Create incident scenario</b> above.</div>
+    <div id="tl" hidden>
+      <div class="chart-wrap">
+        <svg id="tl-svg" viewBox="0 0 1000 300" role="img" aria-label="Order count over time with recovery target"></svg>
+      </div>
+      <div class="target-bar">
+        <div class="target-field">
+          <label for="target">Recovery target <small>UTC · ISO-8601 · drag the needle or type</small></label>
+          <input id="target" spellcheck="false" placeholder="2026-11-25T10:04:59.500Z">
+        </div>
+        <div class="target-readout" id="readout"></div>
+        <button id="btn-suggest" class="btn ghost">Just before the deletion</button>
+      </div>
+      <details class="events-wrap">
+        <summary>Event details: commit windows and WAL segments</summary>
+        <div class="scroll"><table class="table" id="tl-table"></table></div>
+      </details>
     </div>
-    <p id="fault-msg" class="muted"></p>
   </section>
+
+  <section id="precheck" class="panel">
+    <div class="panel-head">
+      <div><p class="eyebrow">Step C</p><h2>Recovery pre-check</h2></div>
+      <div class="inline">
+        <label class="sr" for="dest">Destination</label>
+        <select id="dest">
+          <option value="lab-restore">→ lab-restore (designated test instance)</option>
+          <option value="lab-primary">→ lab-primary (original, will be refused)</option>
+        </select>
+        <button id="btn-precheck" class="btn">Run pre-check</button>
+      </div>
+    </div>
+    <div class="checks-grid" id="pc-list"><div class="empty">Pick a target, then run the pre-check.</div></div>
+    <div class="pc-foot">
+      <p class="plan" id="pc-plan"></p>
+      <label class="force" id="force-wrap" hidden><input type="checkbox" id="force">
+        Attempt anyway to observe the real recovery failure</label>
+      <button id="btn-drill" class="btn primary" disabled>Start recovery drill <span aria-hidden="true">→</span></button>
+    </div>
+  </section>
+
+  <section id="status" class="panel">
+    <div class="panel-head">
+      <div><p class="eyebrow">Step D</p><h2 id="job-title">Recovery status</h2></div>
+      <span class="chip" id="job-chip">idle</span>
+    </div>
+    <ol class="stepper" id="steps"><li class="empty">No drill running. Results come from real commands and PostgreSQL logs.</li></ol>
+    <details class="terminal" id="log-wrap">
+      <summary><span class="dots"><i></i><i></i><i></i></span>Command log: actual commands and output</summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+
+  <section id="report" class="panel">
+    <div class="panel-head">
+      <div><p class="eyebrow">Step E</p><h2>Verification report</h2></div>
+    </div>
+    <div id="report-body"><div class="empty">Run a drill to see its report.</div></div>
+    <h3 class="sub">Previous drills</h3>
+    <div class="scroll"><table class="table" id="history"></table></div>
+  </section>
+
+  <section id="faults" class="panel subtle">
+    <div class="panel-head">
+      <div><p class="eyebrow">Failure lab</p><h2>Controlled failures</h2></div>
+      <div class="inline">
+        <button class="btn ghost danger" id="btn-hide">Hide a required WAL segment</button>
+        <button class="btn ghost" id="btn-unhide">Put hidden segments back</button>
+      </div>
+    </div>
+    <p class="muted">Acts only on the lab's pgBackRest repository. A hidden segment is moved to a quarantine folder,
+      not deleted. Run the pre-check after hiding one to see the gap detected.</p>
+    <p id="fault-msg" class="fault-msg"></p>
+  </section>
+
+  <footer class="foot">Fictional data on a local lab. Drill times are measured here and are not production estimates.</footer>
 </main>
+<div class="toast" id="toast" role="status" hidden></div>
 <script src="/static/app.js"></script>
 </body>
 </html>

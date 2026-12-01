@@ -21,6 +21,15 @@ app = FastAPI(title="Database Recovery Time Machine")
 jobs = JobManager()
 
 
+@app.middleware("http")
+async def no_stale_assets(request, call_next):
+    """Always revalidate the dashboard files so UI updates show up without a hard refresh."""
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 class TargetRequest(BaseModel):
     target: str
     destination: str = config.DEFAULT_DESTINATION

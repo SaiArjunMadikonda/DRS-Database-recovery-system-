@@ -163,6 +163,7 @@ def run_drill(job, target_raw: str, destination: str, allow_wal_gap: bool = Fals
             checks = verify(ledger, target, obs)
             report["verification"] = [c.to_dict() for c in checks]
             report["recovered_count"] = len(obs.ids)
+            report["original_count"] = obs.primary_count
             failed = [c for c in checks if not c.ok]
             s.detail = f"{len(checks) - len(failed)}/{len(checks)} checks passed"
             if failed:
